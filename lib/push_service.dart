@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -24,7 +23,6 @@ class PushService {
   // ✅ iOS VoIP 토큰 등록을 "중복으로" 여러번 하지 않기 위한 플래그
   bool _voipListenerAttached = false;
   bool _callkitListenerAttached = false;
-  StreamSubscription<CallEvent?>? _callkitSub;
 
   String get _testDeviceId => Platform.isIOS ? "test-ios" : "test-aos";
 
@@ -93,41 +91,6 @@ class PushService {
     );
   }
 
-  Future<void> _startAndroidOngoingCallUi(
-    String callId,
-    String callerName,
-  ) async {
-    if (!Platform.isAndroid || callId.isEmpty) return;
-    final params = CallKitParams(
-      id: callId,
-      nameCaller: callerName,
-      appName: 'FCM Test',
-      handle: 'Connected call',
-      type: 1,
-      extra: <String, dynamic>{
-        'callId': callId,
-        'route': '/call',
-        'callerName': callerName,
-      },
-      callingNotification: const NotificationParams(
-        showNotification: true,
-        isShowCallback: true,
-        subtitle: 'In call',
-        callbackText: 'Return',
-      ),
-      android: const AndroidParams(
-        isCustomNotification: true,
-        isShowCallID: true,
-        incomingCallNotificationChannelName: 'Incoming Call',
-        missedCallNotificationChannelName: 'Missed Call',
-      ),
-      ios: const IOSParams(handleType: 'generic'),
-    );
-    try {
-      await FlutterCallkitIncoming.startCall(params);
-    } catch (_) {}
-  }
-
   Future<void> _endAndroidCallkitUi(String callId) async {
     if (!Platform.isAndroid || callId.isEmpty) return;
     try {
@@ -139,7 +102,6 @@ class PushService {
   // ✅ 추가: iOS VoIP 토큰 등록
   // =========================
   Future<void> _initVoipTokenRegisterIfNeeded() async {
-    print("_initVoipTokenRegisterIfNeeded");
     if (!Platform.isIOS) return; // iOS에서만 필요
     if (_voipListenerAttached) return; // 중복 방지
     _voipListenerAttached = true;
@@ -151,13 +113,8 @@ class PushService {
         await _registerVoipTokenToServer(voipToken);
       },
 
-      onIncoming: (data) {
-        print("incoming : $data");
-      },
+      onIncoming: (_) {},
       onAccept: (data) async {
-        print('onAccept');
-        print('data : ${data}');
-
         final callId = (data['callId'] ?? '').toString();
         final callUuid = (data['uuid'] ?? '').toString();
         _openCallScreenIfNeeded(callId, callUuid: callUuid);
@@ -191,7 +148,7 @@ class PushService {
     if (_callkitListenerAttached) return;
     _callkitListenerAttached = true;
 
-    _callkitSub = FlutterCallkitIncoming.onEvent.listen((event) {
+    FlutterCallkitIncoming.onEvent.listen((event) {
       if (event == null) return;
       final body =
           event.body is Map
@@ -203,14 +160,10 @@ class PushService {
               ? Map<String, dynamic>.from(extraRaw)
               : <String, dynamic>{};
       final callId = (extra['callId'] ?? body['id'] ?? '').toString();
-      final callerName =
-          (extra['callerName'] ?? body['nameCaller'] ?? 'Unknown').toString();
-
       if (callId.isEmpty) return;
 
       if (event.event == Event.actionCallAccept) {
         _openCallScreenIfNeeded(callId);
-        _startAndroidOngoingCallUi(callId, callerName);
         return;
       }
 
@@ -248,7 +201,6 @@ class PushService {
       options: Options(headers: {"Content-Type": "application/json"}),
     );
 
-    print("✅ registered VoIP token deviceId=$_testDeviceId");
   }
 
   Future<void> _initLocalNotification() async {
@@ -312,7 +264,6 @@ class PushService {
       options: Options(headers: {"Content-Type": "application/json"}),
     );
 
-    print("✅ registered FCM token platform=$platform deviceId=$_testDeviceId");
   }
 
   Future<void> _showForegroundNotification(RemoteMessage msg) async {
@@ -345,10 +296,6 @@ class PushService {
     );
     final notificationId = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     await _local.show(notificationId, title, body, details, payload: payload);
-  }
-
-  Future<void> _showIncomingCallNotification(RemoteMessage msg) async {
-    await _showIncomingCallNotificationFromData(msg.data);
   }
 
   Future<void> _showIncomingCallNotificationFromData(
@@ -445,21 +392,12 @@ class PushService {
   void handlePushRoute(Map<String, dynamic> data) {
     final route = data['route']?.toString();
     if (route == null || route.isEmpty) {
-      print('route is empty');
       return;
     }
 
     if (route == '/call') {
       final callId = data['callId']?.toString() ?? data['id']?.toString() ?? '';
-      if (callId.isEmpty) {
-        print('callId is empty');
-        return;
-      }
-      if (_inCall && _activeCallId == callId) return;
-
-      _inCall = true;
-      _activeCallId = callId;
-      Get.to(() => CallScreen(callId: callId, isCaller: false));
+      _openCallScreenIfNeeded(callId);
       return;
     }
 

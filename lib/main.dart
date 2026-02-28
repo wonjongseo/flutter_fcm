@@ -52,54 +52,6 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     await FlutterCallkitIncoming.showCallkitIncoming(params);
     return;
   } catch (_) {}
-
-  // const channel = AndroidNotificationChannel(
-  //   'high_importance_channel',
-  //   'android_channel_name',
-  //   description: 'Incoming call notifications',
-  //   importance: Importance.max,
-  // );
-  // const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-  // const iosInit = DarwinInitializationSettings();
-  // const initSettings = InitializationSettings(
-  //   android: androidInit,
-  //   iOS: iosInit,
-  // );
-
-  // final local = FlutterLocalNotificationsPlugin();
-  // await local.initialize(initSettings);
-  // final androidPlugin =
-  //     local
-  //         .resolvePlatformSpecificImplementation<
-  //           AndroidFlutterLocalNotificationsPlugin
-  //         >();
-  // await androidPlugin?.createNotificationChannel(channel);
-
-  // final payload = 'route=%2Fcall&callId=${Uri.encodeComponent(callId)}';
-
-  // const androidDetails = AndroidNotificationDetails(
-  //   'high_importance_channel',
-  //   'android_channel_name',
-  //   channelDescription: 'Incoming call notifications',
-  //   importance: Importance.max,
-  //   priority: Priority.max,
-  //   category: AndroidNotificationCategory.call,
-  //   visibility: NotificationVisibility.public,
-  //   fullScreenIntent: true,
-  //   ongoing: true,
-  //   autoCancel: false,
-  //   timeoutAfter: 30000,
-  //   playSound: true,
-  // );
-  // const details = NotificationDetails(android: androidDetails);
-  // final notificationId = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-  // await local.show(
-  //   notificationId,
-  //   'Incoming call',
-  //   '$callerName is calling',
-  //   details,
-  //   payload: payload,
-  // );
 }
 
 Future<void> main() async {

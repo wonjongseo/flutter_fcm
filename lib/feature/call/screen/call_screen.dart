@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:fcm_test/feature/service/voip_native_bridge.dart';
 import 'package:fcm_test/feature/service/webrtc_signaling_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -32,6 +33,50 @@ class _CallScreenState extends State<CallScreen> {
   bool _ending = false;
   bool _closedByRemote = false;
   bool _uiClosed = false;
+  bool _androidSystemCallStarted = false;
+
+  Future<void> _endSystemCallUiIfNeeded() async {
+    if (Platform.isAndroid) {
+      try {
+        await FlutterCallkitIncoming.endCall(widget.callId);
+      } catch (_) {}
+      return;
+    }
+
+    if (Platform.isIOS) {
+      final uuid = widget.callUuid;
+      if (uuid != null && uuid.isNotEmpty) {
+        try {
+          await VoipNativeBridge.endCallByUuid(uuid);
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<void> _startAndroidSystemCallIfNeeded() async {
+    if (!Platform.isAndroid) return;
+    if (!widget.isCaller) return;
+    if (_androidSystemCallStarted) return;
+
+    final params = CallKitParams(
+      id: widget.callId,
+      nameCaller: 'Outgoing call',
+      appName: 'FCM Test',
+      handle: 'Calling...',
+      type: 0,
+      extra: <String, dynamic>{'callId': widget.callId, 'route': '/call'},
+      android: const AndroidParams(
+        isCustomNotification: true,
+        incomingCallNotificationChannelName: 'Incoming Call',
+        missedCallNotificationChannelName: 'Missed Call',
+      ),
+    );
+
+    try {
+      await FlutterCallkitIncoming.startCall(params);
+      _androidSystemCallStarted = true;
+    } catch (_) {}
+  }
 
   @override
   void initState() {
@@ -64,6 +109,7 @@ class _CallScreenState extends State<CallScreen> {
       signaling = s;
 
       await s.init();
+      await _startAndroidSystemCallIfNeeded();
 
       // 2) 발신자면 offer를 만들어 Firestore에 저장
       //    수신자면 offer가 Firestore에 올라오길 기다림(구독 중이라 자동 처리됨)
@@ -89,11 +135,10 @@ class _CallScreenState extends State<CallScreen> {
         if (!mounted) return;
         _closedByRemote = true;
         setState(() => status = "ended by remote");
+        await _endSystemCallUiIfNeeded();
         _closeScreenSafely();
       });
     } catch (e) {
-      print('e.toStri() : ${e.toString()}');
-
       if (!mounted) return;
       setState(() => status = "Call init failed: $e");
       ScaffoldMessenger.of(
@@ -115,12 +160,7 @@ class _CallScreenState extends State<CallScreen> {
     final s = signaling;
     signaling = null;
 
-    // iOS에서는 이 호출 대기로 UI가 멈추는 경우가 있어 Android에서만 사용
-    if (Platform.isAndroid) {
-      try {
-        await FlutterCallkitIncoming.endCall(widget.callId);
-      } catch (_) {}
-    }
+    await _endSystemCallUiIfNeeded();
 
     try {
       await s?.hangup(notifyRemote: true);
@@ -129,16 +169,6 @@ class _CallScreenState extends State<CallScreen> {
       setState(() => status = "end failed: $e");
       _ending = false;
       return;
-    }
-
-    // iOS CallKit 상태도 같이 정리
-    if (Platform.isIOS) {
-      final uuid = widget.callUuid;
-      if (uuid != null && uuid.isNotEmpty) {
-        try {
-          await VoipNativeBridge.endCallByUuid(uuid);
-        } catch (_) {}
-      }
     }
 
     _closeScreenSafely();

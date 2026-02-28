@@ -3,14 +3,21 @@
 <plist version="1.0">
 <dict>
 
-<key>NSAppTransportSecurity</key>
-<dict>
-  <key>NSAllowsArbitraryLoads</key>
-  <true/>
-</dict>
+<!-- Permissions -->
+<key>NSMicrophoneUsageDescription</key>
+<string>음성 통화를 위해 마이크 접근이 필요합니다.</string>
 
-<key>NSLocalNetworkUsageDescription</key>
-<string>로컬 개발 서버에 연결하기 위해 필요합니다.</string>
+<!-- 영상 통화까지 할 경우에만 추가 -->
+<key>NSCameraUsageDescription</key>
+<string>영상 통화를 위해 카메라 접근이 필요합니다.</string>
+
+<!-- (선택) 연락처를 쓸 경우 -->
+<key>NSContactsUsageDescription</key>
+<string>연락처에서 발신자 정보를 표시하기 위해 접근이 필요합니다.</string>
+
+
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -33,6 +40,25 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>로컬 개발 서버에 연결하기 위해 필요합니다.</string>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+		<string>fetch</string>
+		<string>voip</string>
+		<string>audio</string>
+	</array>
+
+
+
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
@@ -49,15 +75,6 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
-	</array>
-	<key>CADisableMinimumFrameDurationOnPhone</key>
-	<true/>
-	<key>UIApplicationSupportsIndirectInputEvents</key>
-	<true/>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-		<string>fetch</string>
 	</array>
 </dict>
 </plist>

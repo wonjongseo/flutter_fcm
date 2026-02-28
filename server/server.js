@@ -2,7 +2,6 @@ import express from "express";
 import cors from "cors";
 import admin from "firebase-admin";
 import fs from "fs";
-import { get } from "http";
 
 const app = express();
 app.use(cors());
@@ -60,8 +59,16 @@ app.post("/send", async (req, res) => {
       data: safeData,
       // iOS 옵션(포그라운드/백그라운드 모두 안정적으로)
       apns: {
+        headers: {
+          "apns-priority": "10",
+          "apns-push-type": "alert",
+        },
         payload: {
           aps: {
+            alert: {
+              title: title ?? "Test Push",
+              body: body ?? "Hello from Express",
+            },
             sound: "default",
           },
         },
@@ -70,7 +77,9 @@ app.post("/send", async (req, res) => {
       android: {
         priority: "high",
         notification: {
-          // channelId: "high_importance_channel",
+          channelId: "high_importance_channel",
+          visibility: "public",
+          priority: "max",
         },
       },
     };
@@ -100,4 +109,4 @@ app.post("/send", async (req, res) => {
   }
 });
 
-app.listen(3000, () => console.log("FCM test server listening on http://localhost:3000"));
+app.listen(3000, "0.0.0.0", () => console.log("FCM test server listening on http://localhost:3000"));

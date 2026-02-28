@@ -1,58 +1,19 @@
 import 'dart:io';
 
-import 'package:fcm_test/feature/call/screen/device_picker_screen.dart';
+import 'package:fcm_test/app_config.dart';
+import 'package:fcm_test/app_binding.dart';
+import 'package:fcm_test/feature/call/view/device_picker_screen.dart';
 import 'package:fcm_test/feature/detail/screen/detail_screen.dart';
 import 'package:fcm_test/feature/main/screen/main_screen.dart';
+import 'package:fcm_test/feature/push/controller/push_background_handler.dart';
+import 'package:fcm_test/feature/push/controller/push_controller.dart';
+import 'package:fcm_test/feature/push/repository/push_token_repository.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'firebase_options.dart';
-import 'push_service.dart';
-
-String baseUrl = 'http://192.168.128.161:3000';
-
-@pragma('vm:entry-point')
-Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  if (!Platform.isAndroid) return;
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-
-  if (message.data['type']?.toString() != 'incoming_call') return;
-
-  final callId = message.data['callId']?.toString() ?? '';
-  final callerName = message.data['callerName']?.toString() ?? 'Unknown';
-  if (callId.isEmpty) return;
-
-  final params = CallKitParams(
-    id: callId,
-    nameCaller: callerName,
-    appName: 'FCM Test',
-    handle: 'Incoming call',
-    type: 0,
-    duration: 30000,
-    textAccept: 'Accept',
-    textDecline: 'Decline',
-    extra: <String, dynamic>{'callId': callId, 'route': '/call'},
-    android: const AndroidParams(
-      isCustomNotification: true,
-      isShowLogo: false,
-      ringtonePath: 'system_ringtone_default',
-      backgroundColor: '#0955fa',
-      actionColor: '#4CAF50',
-      textColor: '#ffffff',
-      incomingCallNotificationChannelName: 'Incoming Call',
-      missedCallNotificationChannelName: 'Missed Call',
-      isShowFullLockedScreen: true,
-    ),
-  );
-
-  try {
-    await FlutterCallkitIncoming.showCallkitIncoming(params);
-    return;
-  } catch (_) {}
-}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -70,7 +31,9 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  final push = PushService(baseUrl);
+  /// App-level push controller.
+  /// Kept in root state so it lives as long as the app UI tree.
+  late final PushController _pushController;
 
   Future<void> _initAndroidCallkitPermissions() async {
     if (!Platform.isAndroid) return;
@@ -97,17 +60,21 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
+    _pushController = PushController(
+      repository: PushTokenRepository(serverBaseUrl: AppConfig.serverBaseUrl),
+    );
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _initAndroidCallkitPermissions();
-      await push.init();
-      await push.initTapHandler();
+      await _pushController.init();
+      await _pushController.initTapHandler();
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
-      // initialRoute: MainScreen.name
+      initialBinding: AppBinding(),
       home: DevicePickerScreen(),
       getPages: AppPages.pages,
     );

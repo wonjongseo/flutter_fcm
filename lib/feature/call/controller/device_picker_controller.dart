@@ -2,21 +2,25 @@ import 'package:get/get.dart';
 
 import '../repository/call_api_repository.dart';
 
-/// Controller for device picker view.
+/// 디바이스 선택 화면용 컨트롤러.
 ///
-/// Responsibilities:
-/// 1. Load registered target device list from server.
-/// 2. Start a call to selected device.
-/// 3. Expose loading/error/view-model state.
+/// 역할:
+/// 1. 서버에서 등록된 대상 디바이스 목록 조회
+/// 2. 선택한 디바이스로 통화 시작 요청
+/// 3. 로딩/에러/뷰 모델 상태 노출
 class DevicePickerController extends GetxController {
   DevicePickerController({required CallApiRepository repository})
     : _repository = repository;
 
   final CallApiRepository _repository;
 
+  /// 토큰 조회/통화 시작 요청이 진행 중이면 true.
   final RxBool _loading = false.obs;
+  /// 사용자에게 표시할 마지막 에러 메시지.
   final RxnString _error = RxnString();
+  /// deviceId 기준으로 보관한 PushKit(VoIP) 토큰 목록.
   final RxMap<String, dynamic> _voipByDeviceId = <String, dynamic>{}.obs;
+  /// deviceId 기준으로 보관한 FCM 토큰 목록.
   final RxMap<String, dynamic> _fcmByDeviceId = <String, dynamic>{}.obs;
 
   bool get loading => _loading.value;
@@ -25,6 +29,7 @@ class DevicePickerController extends GetxController {
   Map<String, dynamic> get fcmByDeviceId => _fcmByDeviceId;
 
   List<String> get sortedDeviceIds {
+    // 두 토큰 맵의 키를 합쳐, 전체 대상 디바이스를 한 번씩만 노출한다.
     final ids = {..._voipByDeviceId.keys, ..._fcmByDeviceId.keys}.toList();
     ids.sort((a, b) => a.compareTo(b));
     return ids;
@@ -36,7 +41,7 @@ class DevicePickerController extends GetxController {
     loadTokens();
   }
 
-  /// Fetch latest token map from backend.
+  /// 백엔드에서 최신 토큰 맵을 가져온다.
   Future<void> loadTokens() async {
     _setLoading(true);
     _error.value = null;
@@ -52,7 +57,7 @@ class DevicePickerController extends GetxController {
     }
   }
 
-  /// Request server to create a call and return generated callId.
+  /// 서버에 통화 생성을 요청하고 생성된 callId를 반환한다.
   Future<String?> startCall(String calleeDeviceId) async {
     _setLoading(true);
     _error.value = null;

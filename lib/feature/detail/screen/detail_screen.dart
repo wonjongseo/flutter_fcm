@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+/// 푸시 라우트 payload로 진입하는 예시 상세 화면.
 class DetailScreen extends StatefulWidget {
   static String name = '/detail';
   const DetailScreen({super.key});
@@ -10,6 +11,7 @@ class DetailScreen extends StatefulWidget {
 }
 
 class _DetailScreenState extends State<DetailScreen> {
+  /// 라우트 인자에서 꺼낸 ID.
   String id = '';
 
   @override
@@ -18,6 +20,7 @@ class _DetailScreenState extends State<DetailScreen> {
     super.initState();
   }
 
+  /// Get.arguments에서 `id`를 읽어 화면 텍스트를 갱신한다.
   void getId() {
     final arguments = Get.arguments;
 

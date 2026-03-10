@@ -43,6 +43,30 @@ import PushKit
                     }
                     result(true)
 
+                case "start_outgoing_call":
+                    if let args = call.arguments as? [String: Any],
+                       let callId = args["callId"] as? String {
+                        let handle = (args["handle"] as? String) ?? "Outgoing call"
+                        let uuid = CallKitManager.shared.startOutgoingCall(callId: callId, handle: handle)
+                        result(uuid?.uuidString ?? "")
+                    } else {
+                        result("")
+                    }
+
+                case "outgoing_connected":
+                    if let args = call.arguments as? [String: Any],
+                       let callId = args["callId"] as? String {
+                        CallKitManager.shared.reportOutgoingConnected(callId: callId)
+                    }
+                    result(true)
+
+                case "end_call_by_call_id":
+                    if let args = call.arguments as? [String: Any],
+                       let callId = args["callId"] as? String {
+                        CallKitManager.shared.endCall(callId: callId)
+                    }
+                    result(true)
+
                 default:
                     result(FlutterMethodNotImplemented)
                 }

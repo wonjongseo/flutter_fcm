@@ -12,26 +12,31 @@ import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 
-/// Push notification orchestration controller.
+/// 푸시 알림 처리 흐름을 총괄하는 컨트롤러.
 ///
-/// Responsibilities:
-/// 1. Initialize FCM + local notifications.
-/// 2. Register FCM/VoIP tokens to server.
-/// 3. Route incoming call events to call screen.
+/// 역할:
+/// 1. FCM + 로컬 알림 초기화
+/// 2. FCM/VoIP 토큰 서버 등록
+/// 3. 수신 통화 이벤트를 통화 화면으로 라우팅
 class PushController {
   PushController({required PushTokenRepository repository})
     : _repository = repository;
 
   final PushTokenRepository _repository;
+  /// 토큰/포그라운드 메시지 스트림의 FCM 진입점.
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  /// 포그라운드/폴백 알림 표시에 사용하는 로컬 알림 플러그인.
   final FlutterLocalNotificationsPlugin _local =
       FlutterLocalNotificationsPlugin();
 
+  /// 이벤트 리스너 중복 등록 방지 플래그.
   bool _voipListenerAttached = false;
   bool _callkitListenerAttached = false;
 
+  /// 라우트 중복 진입 방지를 위한 최소 통화 상태 메모리.
   String? _activeCallId;
   bool _inCall = false;
+  /// 앱 callId와 iOS 네이티브 CallKit UUID 매핑.
   final Map<String, String> _callUuidByCallId = <String, String>{};
 
   static const AndroidNotificationChannel _androidChannel =
@@ -42,7 +47,7 @@ class PushController {
         importance: Importance.max,
       );
 
-  /// Initialize push/event pipelines.
+  /// 푸시/이벤트 파이프라인을 초기화한다.
   Future<void> init() async {
     await _initLocalNotifications();
     await _requestPushPermission();
@@ -62,19 +67,21 @@ class PushController {
     FirebaseMessaging.onMessage.listen((msg) async {
       final type = msg.data['type']?.toString();
       if (type == 'incoming_call' && Platform.isAndroid) {
+        // Android 포그라운드에서는 직접 네이티브 통화 UI를 띄운다.
         await _showAndroidIncomingCall(msg.data);
         return;
       }
 
-      // iOS foreground presentation is handled by system options above.
+      // iOS 포그라운드 표시는 위의 시스템 옵션으로 처리된다.
       if (Platform.isIOS) return;
 
       await _showForegroundNotification(msg);
     });
   }
 
-  /// Initialize click handlers for local notification / FCM-opened-app.
+  /// 로컬 알림/FCM 탭으로 앱이 열린 경우를 처리하는 핸들러 초기화.
   Future<void> initTapHandler() async {
+    // 로컬 알림 클릭으로 앱 실행된 경우 처리.
     final launchDetails = await _local.getNotificationAppLaunchDetails();
     final launchedByLocalNotification =
         launchDetails?.didNotificationLaunchApp ?? false;
@@ -86,11 +93,13 @@ class PushController {
       _handlePushRoute(_decodePayload(localPayload));
     }
 
+    // FCM 알림 클릭으로 앱 실행된 경우 처리.
     final initialMsg = await FirebaseMessaging.instance.getInitialMessage();
     if (initialMsg != null) {
       _handlePushRoute(initialMsg.data);
     }
 
+    // 앱 프로세스가 살아있는 상태의 알림 클릭 처리.
     FirebaseMessaging.onMessageOpenedApp.listen((msg) {
       _handlePushRoute(msg.data);
     });
@@ -102,6 +111,7 @@ class PushController {
 
     VoipNativeBridge.startListening(
       onVoipToken: _repository.registerVoipToken,
+      // 네이티브 incoming 이벤트는 현재 진단 목적만 사용.
       onIncoming: (_) {},
       onAccept: (data) async {
         final callId = (data['callId'] ?? '').toString();
@@ -114,6 +124,7 @@ class PushController {
 
         await WebRtcSignaling.markEndedByCallId(callId, endedBy: 'ios_native');
 
+        // 네이티브 종료 이벤트 이후 Flutter 라우트 상태 정리.
         _clearCallStateIfActive(callId);
       },
     );
@@ -140,6 +151,7 @@ class PushController {
       if (callId.isEmpty) return;
 
       if (event.event == Event.actionCallAccept) {
+        // 사용자가 Android 네이티브 통화 UI에서 수락함.
         _openCallScreenIfNeeded(callId);
         return;
       }
@@ -166,6 +178,7 @@ class PushController {
   }
 
   Future<void> _requestPushPermission() async {
+    // 시스템 푸시 권한 요청.
     await _messaging.requestPermission(alert: true, badge: true, sound: true);
 
     final androidPlugin =
@@ -174,6 +187,7 @@ class PushController {
               AndroidFlutterLocalNotificationsPlugin
             >();
 
+    // Android 13+ 런타임 알림 권한 요청.
     await androidPlugin?.requestNotificationsPermission();
   }
 
@@ -189,6 +203,7 @@ class PushController {
     await _local.initialize(
       initSettings,
       onDidReceiveNotificationResponse: (resp) {
+        // 로컬 알림 탭 시 앱 라우팅 처리.
         final payload = resp.payload;
         if (payload == null || payload.isEmpty) return;
         _handlePushRoute(_decodePayload(payload));
@@ -234,6 +249,7 @@ class PushController {
     await _local.show(notificationId, title, body, details, payload: payload);
   }
 
+  /// Android 수신 통화 시스템 UI를 표시한다.
   Future<void> _showAndroidIncomingCall(Map<String, dynamic> data) async {
     final callId = data['callId']?.toString() ?? '';
     final callerName = data['callerName']?.toString() ?? 'Unknown';
@@ -273,10 +289,12 @@ class PushController {
     try {
       await FlutterCallkitIncoming.showCallkitIncoming(params);
     } catch (_) {
+      // 플러그인 호출 실패 시 전체화면 로컬 알림으로 폴백.
       await _showIncomingCallFallbackNotification(data);
     }
   }
 
+  /// 수신 통화 알림 폴백 경로.
   Future<void> _showIncomingCallFallbackNotification(
     Map<String, dynamic> data,
   ) async {
@@ -315,6 +333,7 @@ class PushController {
   }
 
   void _handlePushRoute(Map<String, dynamic> data) {
+    // 일반 푸시 딥링크 라우팅 처리.
     final route = data['route']?.toString();
     if (route == null || route.isEmpty) return;
 
@@ -335,6 +354,7 @@ class PushController {
 
   void _openCallScreenIfNeeded(String callId, {String? callUuid}) {
     if (callId.isEmpty) return;
+    // 같은 활성 통화에 대한 중복 화면 열기 요청은 무시한다.
     if (_inCall && _activeCallId == callId) return;
 
     if (callUuid != null && callUuid.isNotEmpty) {
@@ -375,6 +395,7 @@ class PushController {
     _activeCallId = null;
     _callUuidByCallId.remove(callId);
 
+    // 통화 화면이 남아 있으면 상단 라우트를 닫는다.
     if (Get.currentRoute != '/') {
       Get.back();
     }
@@ -389,6 +410,7 @@ class PushController {
   }
 
   Map<String, dynamic> _decodePayload(String payload) {
+    // 로컬 알림에서 사용하는 `key=value&...` 형태 payload 파싱.
     final map = <String, dynamic>{};
     for (final part in payload.split('&')) {
       final kv = part.split('=');

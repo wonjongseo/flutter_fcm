@@ -51,4 +51,29 @@ class VoipNativeBridge {
   static Future<void> endCallByUuid(String uuid) async {
     await _ch.invokeMethod('end_call', {'uuid': uuid});
   }
+
+  /// Flutter -> iOS : callId 기반으로 CallKit 발신 통화를 시작한다.
+  /// 반환값은 iOS CallKit UUID 문자열(실패 시 null).
+  static Future<String?> startOutgoingCall({
+    required String callId,
+    String handle = 'Outgoing call',
+  }) async {
+    final result = await _ch.invokeMethod<dynamic>('start_outgoing_call', {
+      'callId': callId,
+      'handle': handle,
+    });
+    final uuid = result?.toString() ?? '';
+    if (uuid.isEmpty) return null;
+    return uuid;
+  }
+
+  /// Flutter -> iOS : 발신 통화가 connected 상태가 되었음을 CallKit에 반영한다.
+  static Future<void> reportOutgoingConnected(String callId) async {
+    await _ch.invokeMethod('outgoing_connected', {'callId': callId});
+  }
+
+  /// Flutter -> iOS : callId 기반으로 CallKit 통화를 종료한다.
+  static Future<void> endCallByCallId(String callId) async {
+    await _ch.invokeMethod('end_call_by_call_id', {'callId': callId});
+  }
 }

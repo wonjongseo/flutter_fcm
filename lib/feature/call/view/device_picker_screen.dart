@@ -5,12 +5,13 @@ import 'package:get/get.dart';
 
 import 'call_screen.dart';
 
-/// View that shows registered target devices and allows call initiation.
+/// 등록된 대상 디바이스를 보여주고 통화 시작을 제공하는 화면.
 ///
-/// Business state is provided by [DevicePickerController].
+/// 비즈니스 상태는 [DevicePickerController]가 제공한다.
 class DevicePickerScreen extends GetView<DevicePickerController> {
   const DevicePickerScreen({super.key});
 
+  /// 서버에 통화를 생성하고 발신자 화면을 연다.
   Future<void> _startCall(String calleeDeviceId) async {
     final callId = await controller.startCall(calleeDeviceId);
     if (callId == null || callId.isEmpty) return;
@@ -20,6 +21,7 @@ class DevicePickerScreen extends GetView<DevicePickerController> {
     await Get.to(
       () => CallScreen(callId: callId, isCaller: true, controllerTag: tag),
       binding: BindingsBuilder(() {
+        // callId마다 컨트롤러 인스턴스를 하나만 유지한다.
         if (!Get.isRegistered<CallSessionController>(tag: tag)) {
           Get.put(
             CallSessionController(callId: callId, isCaller: true),
@@ -38,6 +40,7 @@ class DevicePickerScreen extends GetView<DevicePickerController> {
         actions: <Widget>[
           Obx(() {
             return IconButton(
+              // 이미 요청 중이면 새로고침을 비활성화한다.
               onPressed: controller.loading ? null : controller.loadTokens,
               icon: const Icon(Icons.refresh),
             );
@@ -52,10 +55,12 @@ class DevicePickerScreen extends GetView<DevicePickerController> {
         final fcmByDeviceId = controller.fcmByDeviceId;
 
         if (loading) {
+          // 최초 진입/새로고침 로딩 상태.
           return const Center(child: CircularProgressIndicator());
         }
 
         if (error != null) {
+          // API 에러 상태 + 재시도 버튼.
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -75,6 +80,7 @@ class DevicePickerScreen extends GetView<DevicePickerController> {
         }
 
         if (allDeviceIds.isEmpty) {
+          // 백엔드에 등록된 토큰이 아직 없는 상태.
           return const Center(
             child: Text(
               'No device tokens registered yet.\n(Launch iOS/Android app first)',
@@ -89,6 +95,7 @@ class DevicePickerScreen extends GetView<DevicePickerController> {
             final deviceId = allDeviceIds[index];
             final hasVoip = voipByDeviceId.containsKey(deviceId);
             final hasFcm = fcmByDeviceId.containsKey(deviceId);
+            // 둘 다 있으면 iOS PushKit 경로를 의미하는 VoIP 라벨을 우선 표시.
             final token = (hasVoip
                         ? voipByDeviceId[deviceId]
                         : fcmByDeviceId[deviceId])
